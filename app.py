@@ -4,6 +4,8 @@ import json
 import os
 import zipfile
 import tempfile
+import requests
+import base64
 
 import streamlit as st
 from sentence_transformers import SentenceTransformer
@@ -153,11 +155,130 @@ Code:
 
     return all_functions, processed_files
 
+def create_index_from_github(repo_url):
+
+    from urllib.parse import urlparse, quote
+
+    parsed = urlparse(repo_url.strip())
+
+    if parsed.hostname != "github.com":
+        raise ValueError("Please enter a valid GitHub repository URL.")
+
+    parts = [part for part in parsed.path.strip("/").split("/") if part]
+
+    if len(parts) < 2:
+        raise ValueError("Enter a repository URL with owner and repository name.")
+
+    owner = parts[0]
+    repo = parts[1].removesuffix(".git")
+
+    headers = {"User-Agent": "Semantic-Code-Search"}
+
+    # Get repository information
+    repo_api = f"https://api.github.com/repos/{owner}/{repo}"
+
+    response = requests.get(
+        repo_api,
+        headers=headers,
+        timeout=20
+    )
+    response.raise_for_status()
+
+    repo_data = response.json()
+    branch = repo_data["default_branch"]
+
+    # Get repository file list
+    tree_url = (
+        f"https://api.github.com/repos/{owner}/{repo}"
+        f"/git/trees/{quote(branch, safe='')}?recursive=1"
+    )
+
+    response = requests.get(
+        tree_url,
+        headers=headers,
+        timeout=30
+    )
+    response.raise_for_status()
+
+    files = response.json().get("tree", [])
+
+    python_files = [
+        item for item in files
+        if item.get("type") == "blob"
+        and item["path"].lower().endswith(".py")
+        and item.get("size", 0) <= 1 * 1024 * 1024
+    ]
+
+    if len(python_files) > 100:
+        python_files = python_files[:100]
+
+    all_functions = []
+    processed_files = 0
+
+    for item in python_files:
+
+        file_url = (
+            f"https://api.github.com/repos/{owner}/{repo}"
+            f"/contents/{quote(item['path'], safe='/')}"
+        )
+
+        try:
+            file_response = requests.get(
+                file_url,
+                headers=headers,
+                timeout=20
+            )
+            file_response.raise_for_status()
+
+            file_data = file_response.json()
+
+            if file_data.get("encoding") != "base64":
+                continue
+
+            source = base64.b64decode(
+                file_data["content"]
+            ).decode("utf-8")
+
+            functions = extract_functions_from_source(source)
+            processed_files += 1
+
+            for fn in functions:
+
+                chunk = f"""
+File: {item['path']}
+Function Name: {fn['name']}
+Docstring: {fn['doc']}
+Code:
+{fn['code']}
+"""
+
+                embedding = model.encode(chunk)
+
+                all_functions.append({
+                    "file": item["path"],
+                    "name": fn["name"],
+                    "doc": fn["doc"],
+                    "line": fn["line"],
+                    "code": fn["code"],
+                    "embedding": embedding.tolist()
+                })
+
+        except (
+            requests.RequestException,
+            UnicodeDecodeError,
+            SyntaxError,
+            ValueError
+        ):
+            continue
+
+    return all_functions, processed_files
+
+
 
 
 search_mode = st.radio(
     "Choose search mode",
-    ["Sample Codebase", "Upload Your Project"],
+    ["Sample Codebase", "Upload Your Project", "GitHub Repository"],
     horizontal=True
 )
 
@@ -167,7 +288,7 @@ if search_mode == "Sample Codebase":
     with open("index.json", "r", encoding="utf-8") as f:
         all_functions = json.load(f)
 
-else:
+elif search_mode == "Upload Your Project":
 
     uploaded_file = st.file_uploader(
         "Upload your Python project as a ZIP file",
@@ -226,6 +347,66 @@ else:
     if st.session_state.get("uploaded_filename") != uploaded_file.name:
         st.warning("This is a different ZIP file. Click Index Uploaded Project.")
         st.stop()
+else:
+    st.subheader("Search a GitHub Repository")
+
+    repo_url = st.text_input(
+        "Enter public GitHub repository URL",
+        placeholder="https://github.com/username/repository"
+    )
+
+    if st.button("Index GitHub Repository"):
+
+        if not repo_url.strip():
+            st.warning("Please enter a GitHub repository URL.")
+
+        else:
+            try:
+                with st.spinner("Fetching and indexing GitHub repository..."):
+
+                    indexed_functions, processed_files = (
+                        create_index_from_github(repo_url)
+                    )
+
+                st.session_state["github_index"] = indexed_functions
+                st.session_state["github_filename"] = repo_url
+                st.session_state["github_processed_files"] = processed_files
+
+                st.success(
+                    f"Indexed {len(indexed_functions)} functions successfully!"
+                )
+
+            except requests.HTTPError as e:
+                st.error(f"GitHub request failed: {e}")
+
+            except (requests.RequestException, ValueError) as e:
+                st.error(f"Could not index repository: {e}")
+
+    if "github_index" not in st.session_state:
+        st.info("Enter a repository URL and click Index GitHub Repository.")
+        st.stop()
+
+    if st.session_state["github_filename"] != repo_url:
+        st.warning("Repository URL changed. Please index it again.")
+        st.stop()
+
+    all_functions = st.session_state["github_index"]
+
+    st.subheader("GitHub Indexing Summary")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.metric(
+            "Python Files Processed",
+            st.session_state["github_processed_files"]
+        )
+
+    with col2:
+        st.metric(
+            "Functions Indexed",
+            len(all_functions)
+        )
 
 
 if not all_functions:
