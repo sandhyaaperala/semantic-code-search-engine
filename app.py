@@ -1,4 +1,3 @@
-
 import ast
 import json
 import os
@@ -15,59 +14,453 @@ from chunker import extract_functions_from_source
 
 
 st.set_page_config(
-    page_title="Semantic Code Search Engine",
+    page_title="CodeScope | Semantic Code Search",
     page_icon="🔍",
     layout="wide"
 )
 
-st.title("🔍 Semantic Code Search Engine")
+st.markdown("""
+<div class="codescope-header">
+    <div class="brand">
+        <div class="brand-icon">⌘</div>
+        <div>
+            <div class="brand-name">CodeScope</div>
+            <div class="brand-tagline">SEMANTIC CODE INTELLIGENCE</div>
+        </div>
+    </div>
+    <div class="header-status">
+        <span class="status-dot"></span>
+        Ready to search
+    </div>
+</div>
+""", unsafe_allow_html=True)
+
+st.markdown("""
+<div class="hero-section">
+    <div class="hero-eyebrow">
+        <span class="hero-line"></span>
+        INTELLIGENT CODE DISCOVERY
+    </div>
+    <h1>
+        Find code by <span class="hero-highlight">meaning.</span>
+    </h1>
+    <p>
+        Explore your codebase with natural language.
+        Find the right functions, understand their purpose,
+        and navigate code faster.
+    </p>
+</div>
+""", unsafe_allow_html=True)
+
+
 st.markdown("""
 <style>
-    .main {
-        background-color: #f8fafc;
-    }
+/* =====================================================
+   CODESCOPE — CLEAN, CONSISTENT INTERFACE
+===================================================== */
 
-    .block-container {
-        padding-top: 2rem;
-        padding-bottom: 2rem;
-    }
+:root {
+    --cs-bg: #F6F5F0;
+    --cs-surface: #FFFFFF;
+    --cs-text: #344E41;
+    --cs-muted: #778278;
+    --cs-accent: #52796F;
+    --cs-accent-light: #EAF1EB;
+    --cs-border: #E1E8E0;
+}
 
-    .stButton > button {
-        background-color: #2563eb;
-        color: white;
-        border-radius: 8px;
-        border: none;
-        padding: 0.5rem 1.5rem;
-        font-weight: 600;
-    }
+.stApp {
+    background: var(--cs-bg);
+    color: var(--cs-text);
+    font-family: "Inter", sans-serif;
+}
 
-    .stButton > button:hover {
-        background-color: #1d4ed8;
-        color: white;
-    }
+.block-container {
+    max-width: 1180px;
+    padding-top: 5.5rem !important;
+    padding-bottom: 3rem !important;
+}
 
-    div[data-testid="stMetric"] {
-        background-color: #ffffff;
-        padding: 15px;
-        border-radius: 10px;
-        border: 1px solid #e2e8f0;
-    }
-    div[data-testid="stMetric"] {
-    background-color: #e0e7ff;
-    padding: 15px;
+/* Consistent section typography */
+.stMarkdown h1,
+.stMarkdown h2,
+.stMarkdown h3,
+[data-testid="stHeading"] h1,
+[data-testid="stHeading"] h2,
+[data-testid="stHeading"] h3 {
+    color: var(--cs-text) !important;
+    font-family: "Inter", sans-serif !important;
+    font-weight: 650 !important;
+    letter-spacing: -0.5px !important;
+}
+
+.stMarkdown h3,
+[data-testid="stHeading"] h3 {
+    font-size: 22px !important;
+    line-height: 1.3 !important;
+    margin: 1.1rem 0 0.65rem 0 !important;
+}
+
+.stMarkdown p {
+    color: var(--cs-muted);
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+label,
+.stTextInput label,
+.stSelectbox label {
+    color: #40594B !important;
+    font-weight: 600 !important;
+}
+
+/* Brand header */
+.codescope-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 22px;
+    background: var(--cs-surface);
+    border: 1px solid var(--cs-border);
+    border-radius: 14px;
+    margin-bottom: 42px;
+    box-shadow: 0 2px 8px rgba(37, 41, 35, 0.025);
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.brand-icon {
+    width: 42px;
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 11px;
+    background: var(--cs-accent);
+    color: #FFFFFF;
+    font-size: 25px;
+    font-weight: 700;
+}
+
+.brand-name {
+    color: #252923;
+    font-size: 20px;
+    font-weight: 750;
+}
+
+.brand-tagline {
+    color: #858B82;
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    margin-top: 3px;
+}
+
+.header-status {
+    color: var(--cs-accent);
+    background: #EDF3EE;
+    padding: 8px 13px;
+    border-radius: 20px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.status-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    background: var(--cs-accent);
+    border-radius: 50%;
+    margin-right: 6px;
+}
+
+/* Hero */
+.hero-section {
+    margin: 55px 0 42px;
+}
+
+.hero-eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--cs-accent);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2.2px;
+    margin-bottom: 20px;
+}
+
+.hero-line {
+    width: 27px;
+    height: 2px;
+    background: var(--cs-accent);
+    border-radius: 5px;
+}
+
+.hero-section h1 {
+    color: var(--cs-text) !important;
+    font-size: 52px !important;
+    font-weight: 750 !important;
+    letter-spacing: -2.5px !important;
+    line-height: 1.12 !important;
+    margin: 0 0 18px 0 !important;
+}
+
+.hero-highlight {
+    color: #6B9080;
+}
+
+.hero-section p {
+    color: #747D73;
+    font-size: 16px;
+    line-height: 1.8;
+    max-width: 610px;
+    margin-bottom: 0;
+}
+
+/* Text inputs */
+.stTextInput input {
+    min-height: 50px !important;
+    padding: 0 16px !important;
+    background: #FFFFFF !important;
+    color: var(--cs-text) !important;
+    border: 1px solid #DCE4DB !important;
+    border-radius: 12px !important;
+    font-size: 15px !important;
+    box-shadow: 0 2px 6px rgba(37, 41, 35, 0.025);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.stTextInput input::placeholder {
+    color: #929A90 !important;
+    opacity: 1 !important;
+}
+
+.stTextInput input:focus {
+    border-color: #6B9080 !important;
+    box-shadow: 0 0 0 3px rgba(107, 144, 128, 0.13) !important;
+    outline: none !important;
+}
+
+/* Select boxes */
+.stSelectbox div[data-baseweb="select"] > div {
+    background: #FFFFFF;
+    border: 1px solid #D9DED6;
     border-radius: 10px;
-    border: 1px solid #a5b4fc;
 }
 
-div[data-testid="stMetric"] label {
-    color: #1e293b !important;
+/* Buttons */
+.stButton button {
+    min-height: 46px !important;
+    padding: 0 24px !important;
+    background: var(--cs-accent) !important;
+    color: #FFFFFF !important;
+    border: 1px solid var(--cs-accent) !important;
+    border-radius: 11px !important;
+    font-size: 14px !important;
+    font-weight: 650 !important;
+    transition: background 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
 
-div[data-testid="stMetric"] [data-testid="stMetricValue"] {
-    color: #1e3a8a !important;
+.stButton button:hover {
+    background: #416458 !important;
+    border-color: #416458 !important;
+    box-shadow: 0 4px 12px rgba(65, 100, 88, 0.18);
+    transform: translateY(-1px);
+}
+
+.stButton button:active {
+    transform: translateY(0);
+}
+
+/* Source selector */
+div[data-testid="stRadio"] > label {
+    color: var(--cs-text) !important;
+    font-size: 14px !important;
+    font-weight: 650 !important;
+    margin-bottom: 12px !important;
+}
+
+div[data-testid="stRadio"] div[role="radiogroup"] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+div[data-testid="stRadio"] div[role="radiogroup"] label {
+    background: #FFFFFF !important;
+    border: 1px solid #E0E6DE !important;
+    border-radius: 12px !important;
+    padding: 11px 17px !important;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+div[data-testid="stRadio"] div[role="radiogroup"] label:hover {
+    background: #F0F4EF !important;
+    border-color: #8AA99A !important;
+}
+
+div[data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) {
+    background: var(--cs-accent-light) !important;
+    border: 1px solid var(--cs-accent) !important;
+}
+
+div[data-testid="stRadio"] div[role="radiogroup"] label p {
+    color: var(--cs-text) !important;
+    font-weight: 600 !important;
+}
+
+/* Statistics metrics */
+div[data-testid="stMetric"] {
+    background: #FFFFFF !important;
+    border: 1px solid var(--cs-border) !important;
+    border-radius: 14px !important;
+    padding: 20px 22px !important;
+    box-shadow: 0 3px 12px rgba(37, 41, 35, 0.035);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+div[data-testid="stMetric"]:hover {
+    border-color: #A8BDAE !important;
+    box-shadow: 0 6px 18px rgba(37, 41, 35, 0.06);
+}
+
+div[data-testid="stMetricLabel"] {
+    color: #7B857A !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+}
+
+div[data-testid="stMetricValue"] {
+    color: #41634D !important;
+    font-size: 28px !important;
+    font-weight: 700 !important;
+}
+
+/* Bordered search-result containers */
+div[data-testid="stVerticalBlockBorderWrapper"] {
+    background: #FFFFFF;
+    border: 1px solid #E3E9E2;
+    border-radius: 14px;
+    padding: 14px 16px;
+    box-shadow: 0 2px 10px rgba(37, 41, 35, 0.035);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+div[data-testid="stVerticalBlockBorderWrapper"]:hover {
+    border-color: #A8BDAE;
+    box-shadow: 0 5px 16px rgba(37, 41, 35, 0.06);
+}
+
+/* Expanders and code display */
+div[data-testid="stExpander"] {
+    background: #FAFBF8;
+    border: 1px solid #E3E8E0;
+    border-radius: 10px;
+    margin-top: 12px;
+}
+
+div[data-testid="stExpander"] summary {
+    color: var(--cs-accent);
+    font-weight: 600;
+}
+
+div[data-testid="stExpander"] summary:hover {
+    color: #3F6258;
+}
+
+.stCodeBlock,
+div[data-testid="stCodeBlock"] {
+    background: #F0F4EF !important;
+    border: 1px solid #DCE6DC !important;
+    border-radius: 10px !important;
+}
+
+.stCodeBlock pre,
+.stCodeBlock code {
+    background: #F0F4EF !important;
+    color: var(--cs-text) !important;
+}
+
+/* Captions, dividers and alerts */
+.stCaption,
+div[data-testid="stCaption"] {
+    color: #858B82 !important;
+}
+
+hr {
+    border-color: #E3E5DE;
+}
+
+div[data-testid="stAlert"] {
+    border-radius: 10px;
+}
+
+/* Recent searches */
+.recent-search-item {
+    padding: 9px 12px;
+    margin: 5px 0;
+    background: #FFFFFF;
+    border: 1px solid #E6EAE3;
+    border-radius: 9px;
+    color: #526457;
+    font-size: 14px;
+}
+
+/* Responsive layout */
+@media (max-width: 768px) {
+    .block-container {
+        padding: 1rem !important;
+    }
+
+    .codescope-header {
+        padding: 12px;
+        margin-bottom: 25px;
+    }
+
+    .brand-name {
+        font-size: 17px;
+    }
+
+    .brand-tagline {
+        font-size: 8px;
+    }
+
+    .header-status {
+        padding: 7px 9px;
+        font-size: 10px;
+    }
+
+    .hero-section {
+        margin-top: 35px;
+        margin-bottom: 30px;
+    }
+
+    .hero-section h1 {
+        font-size: 36px !important;
+        letter-spacing: -1.5px !important;
+    }
+
+    .hero-section p {
+        font-size: 14px;
+    }
+
+    div[data-testid="stMetric"] {
+        padding: 14px !important;
+    }
+
+    div[data-testid="stVerticalBlockBorderWrapper"] {
+        padding: 10px !important;
+    }
 }
 </style>
 """, unsafe_allow_html=True)
+
 
 st.markdown("""
 ### Find the code you need using natural language.
@@ -288,10 +681,14 @@ Code:
 
 
 
+st.markdown("### Choose your code source")
+st.caption("Select where you want to search for Python functions.")
+
 search_mode = st.radio(
-    "Choose search mode",
+    "Search source",
     ["Sample Codebase", "Upload Your Project", "GitHub Repository"],
-    horizontal=True
+    horizontal=True,
+    label_visibility="collapsed"
 )
 
 
@@ -324,7 +721,7 @@ elif search_mode == "Upload Your Project":
                 f"Indexed {len(indexed_functions)} functions successfully!"
             )
 
-            st.subheader("Project Indexing Summary")
+            st.markdown("### Project Indexing Summary")
 
             col1, col2, col3= st.columns(3)
 
@@ -360,7 +757,7 @@ elif search_mode == "Upload Your Project":
         st.warning("This is a different ZIP file. Click Index Uploaded Project.")
         st.stop()
 else:
-    st.subheader("Search a GitHub Repository")
+    st.markdown("### Search a GitHub Repository")
 
     repo_url = st.text_input(
         "Enter public GitHub repository URL",
@@ -404,7 +801,7 @@ else:
 
     all_functions = st.session_state["github_index"]
 
-    st.subheader("GitHub Indexing Summary")
+    st.markdown("### GitHub Indexing Summary")
 
     col1, col2 = st.columns(2)
 
@@ -428,7 +825,7 @@ if not all_functions:
     )
     st.stop()
 
-st.subheader("Codebase Statistics")
+st.markdown("### Codebase Statistics")
 
 col1, col2 = st.columns(2)
 
@@ -451,8 +848,8 @@ st.write(
 if "search_history" not in st.session_state:
     st.session_state["search_history"] = []
 query = st.text_input(
-    "Enter your search query",
-    placeholder="Example: verify login credentials",
+    "Describe what you want to find",
+    placeholder="e.g. verify user credentials, connect to a database...",
     key="search_query"
 )
 
@@ -492,7 +889,9 @@ if st.button("Search"):
             for fn, score in ranked_results
             if fn["file"] == selected_file
         ]
-    st.subheader("Search Results")
+    st.markdown("---")
+    st.markdown("### Matching Functions")
+    st.caption("Results ranked by semantic similarity to your query.")
 
     if not ranked_results:
         st.warning("No functions found in this codebase.")
@@ -510,25 +909,73 @@ if st.button("Search"):
             col1, col2 = st.columns([3, 1])
 
             with col1:
-                st.markdown(f"### {i}. {fn['name']}")
-                st.caption(f"File: {fn['file']}")
+                st.markdown(f"**{i:02d} · `{fn['name']}`**")
+                st.caption(f"⌁ {fn['file']}")
 
             with col2:
-                st.metric("Similarity", f"{score:.2%}")
+                st.metric(
+                    label="Relevance",
+                    value=f"{score:.2%}",
+                    help="Measures how closely the function's meaning matches your search query."
+                    )
 
                 if score >= 0.60:
-                    st.success("Strong semantic match")
+                    st.markdown(
+                        "<span style='background:#E4EFE6;color:#41634D;"
+                        "padding:5px 10px;border-radius:20px;font-size:12px;'>"
+                        "Strong match</span>",
+                        unsafe_allow_html=True
+                    )
                 elif score >= 0.40:
-                    st.info("Moderate semantic match")
+                    st.markdown(
+                        "<span style='background:#F0F0E5;color:#777348;"
+                        "padding:5px 10px;border-radius:20px;font-size:12px;'>"
+                        "Moderate match</span>",
+                            unsafe_allow_html=True
+                    )
                 else:
-                    st.warning("Low semantic match")
-
+                    st.markdown(
+                        "<span style='background:#F4EAE5;color:#94634F;"
+                        "padding:5px 10px;border-radius:20px;font-size:12px;'>"
+                        "Low match</span>",
+                        unsafe_allow_html=True
+                     )
             st.caption(f"Line: {fn.get('line', 'N/A')}")
-            st.write(f"**Description:** {fn.get('doc', 'No description available')}")
+            st.markdown(
+                f"<div style='color:#555D55; font-size:14px; line-height:1.7;'>"
+                f"{fn.get('doc', 'No description available')}"
+                f"</div>",
+                unsafe_allow_html=True
+                )
             with st.expander("View Source Code"):
-                st.code(fn["code"], language="python")
+                st.markdown(
+    f"""
+    <div style="
+        background-color: #F0F4EF;
+        border: 1px solid #DCE6DC;
+        border-radius: 10px;
+        padding: 16px;
+        overflow-x: auto;
+    ">
+        <pre style="
+            color: #344E41;
+            font-family: Consolas, monospace;
+            font-size: 13px;
+            line-height: 1.7;
+            white-space: pre;
+            margin: 0;
+        ">{__import__('html').escape(fn["code"])}</pre>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
     if st.session_state["search_history"]:
-        st.subheader("Recent Searches")
+        st.markdown("---")
+        st.markdown("### Recent Searches")
+        st.caption("Your latest search queries.")
 
         for previous_query in reversed(st.session_state["search_history"]):
-            st.write(f"🔎 {previous_query}")
+            st.markdown(
+                f"<div class='recent-search-item'>⌕ {__import__('html').escape(previous_query)}</div>",
+                unsafe_allow_html=True
+            )
