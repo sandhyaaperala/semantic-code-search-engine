@@ -199,8 +199,15 @@ def create_index_from_github(repo_url):
         timeout=30
     )
     response.raise_for_status()
+    tree_data = response.json()
 
-    files = response.json().get("tree", [])
+    if tree_data.get("truncated"):
+        raise ValueError(
+            "This repository is too large to list completely. "
+            "Please try a smaller repository."
+        )
+
+    files = tree_data.get("tree", [])
 
     python_files = [
         item for item in files
@@ -210,8 +217,13 @@ def create_index_from_github(repo_url):
     ]
 
     if len(python_files) > 100:
-        python_files = python_files[:100]
+        raise ValueError(
+            "This repository contains more than 100 eligible Python files. "
+            "Please try a smaller repository."
+        )
+    
 
+    
     all_functions = []
     processed_files = 0
 
@@ -416,7 +428,18 @@ if not all_functions:
     )
     st.stop()
 
-st.info(f"Total functions available for search: {len(all_functions)}")
+st.subheader("Codebase Statistics")
+
+col1, col2 = st.columns(2)
+
+with col1:
+    st.metric("Total Functions", len(all_functions))
+
+with col2:
+    st.metric(
+        "Python Files",
+        len(set(fn["file"] for fn in all_functions))
+    )
 st.markdown("### Try these example queries")
 
 st.write(
@@ -425,6 +448,8 @@ st.write(
     "- Connect to database\n"
     "- Process payment"
 )
+if "search_history" not in st.session_state:
+    st.session_state["search_history"] = []
 query = st.text_input(
     "Enter your search query",
     placeholder="Example: verify login credentials",
@@ -441,6 +466,9 @@ if st.button("Search"):
         st.warning("Please enter a search query.")
         st.stop()
 
+    if query not in st.session_state["search_history"]:
+        st.session_state["search_history"].append(query)
+
     query_embedding = model.encode([query])
 
     embeddings = [fn["embedding"] for fn in all_functions]
@@ -452,7 +480,18 @@ if st.button("Search"):
         key=lambda item: item[1],
         reverse=True
     )
+    available_files = sorted(set(fn["file"] for fn in all_functions))
 
+    selected_file = st.selectbox(
+        "Filter results by file",
+        ["All Files"] + available_files
+    )
+    if selected_file != "All Files":
+        ranked_results = [
+            (fn, score)
+            for fn, score in ranked_results
+            if fn["file"] == selected_file
+        ]
     st.subheader("Search Results")
 
     if not ranked_results:
@@ -486,4 +525,10 @@ if st.button("Search"):
 
             st.caption(f"Line: {fn.get('line', 'N/A')}")
             st.write(f"**Description:** {fn.get('doc', 'No description available')}")
-            st.code(fn["code"], language="python")
+            with st.expander("View Source Code"):
+                st.code(fn["code"], language="python")
+    if st.session_state["search_history"]:
+        st.subheader("Recent Searches")
+
+        for previous_query in reversed(st.session_state["search_history"]):
+            st.write(f"🔎 {previous_query}")
